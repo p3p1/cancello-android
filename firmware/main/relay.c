@@ -3,6 +3,7 @@
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs.h"
 
 static bool s_dry_run = true;
 
@@ -33,6 +34,15 @@ void relay_init(void)
     gpio_config(&io);
     gpio_set_level(RELAY_GPIO, 0);
     gpio_set_level(LED_GPIO, 1);
+
+    /* La scelta dryrun sopravvive a riavvii e cali di tensione; senza valore salvato resta ON. */
+    nvs_handle_t h;
+    uint8_t value = 1;
+    if (nvs_open("relay", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "dry", &value);
+        nvs_close(h);
+    }
+    s_dry_run = value != 0;
 }
 
 void relay_pulse(int ms)
@@ -43,6 +53,12 @@ void relay_pulse(int ms)
 void relay_set_dry_run(bool on)
 {
     s_dry_run = on;
+    nvs_handle_t h;
+    if (nvs_open("relay", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "dry", on ? 1 : 0);
+        nvs_commit(h);
+        nvs_close(h);
+    }
 }
 
 bool relay_is_dry_run(void)

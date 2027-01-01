@@ -30,6 +30,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
     override fun onGetTemplate(): Template {
         val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_gate)).build()
+        val zoneIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_zone)).build()
         val registered = GateSettings.isZoneRegistered(carContext)
         val test = GateSettings.isTestMode(carContext)
 
@@ -52,7 +53,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         val statusItem = GridItem.Builder()
             .setTitle("Zona casa")
             .setText(if (registered) "Registrata" else "Non registrata")
-            .setImage(icon, GridItem.IMAGE_TYPE_ICON)
+            .setImage(zoneIcon, GridItem.IMAGE_TYPE_ICON)
             .setOnClickListener { invalidate() }
             .build()
 

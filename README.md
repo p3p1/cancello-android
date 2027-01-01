@@ -2,7 +2,7 @@
 
 Un'unica zona, "Casa": cancello e abitazione coincidono, con un solo raggio.
 
-- **App Android** (minimo Android 15, API 35): geofence di Google Play Services, notifica "Sei vicino a casa" con il pulsante Apri, interfaccia Android Auto (categoria IoT), cronologia dei comandi, modalità test.
+- **App Android** (minimo Android 14, API 34): geofence di Google Play Services, notifica "Sei vicino a casa" con il pulsante Apri, interfaccia Android Auto (categoria IoT), cronologia dei comandi, modalità test.
 - **Firmware ESP32-C3 Super Mini** (ESP-IDF, NimBLE): server BLE con nonce monouso, verifica ECDSA P-256 con due chiavi pubbliche, impulso sul pulsante del telecomando, console di test via USB.
 
 ## Stato

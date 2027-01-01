@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Casa" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/casa_primary</item>
-        <item name="colorOnPrimary">@color/casa_on_primary</item>
+    <style name="Theme.Casa" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/casa_accent</item>
+        <item name="colorOnPrimary">@color/casa_on_accent</item>
+        <item name="colorAccent">@color/casa_accent</item>
+        <item name="android:windowBackground">@color/casa_bg</item>
+        <item name="android:statusBarColor">@color/casa_bg</item>
+        <item name="android:navigationBarColor">@color/casa_bg</item>
     </style>
 </resources>

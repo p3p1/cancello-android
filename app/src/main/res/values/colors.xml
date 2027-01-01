@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="casa_primary">#1F6F5C</color>
-    <color name="casa_on_primary">#FFFFFF</color>
-    <color name="casa_ok">#2E7D32</color>
-    <color name="casa_warn">#B26A00</color>
+    <color name="casa_bg">#101216</color>
+    <color name="casa_card">#1C1F26</color>
+    <color name="casa_accent">#FFB547</color>
+    <color name="casa_on_accent">#1A1204</color>
+    <color name="casa_ring">#34301F</color>
+    <color name="casa_chip">#2A2316</color>
+    <color name="casa_chip_text">#FFC46B</color>
+    <color name="casa_text">#F4F5F7</color>
+    <color name="casa_muted">#B4B9C4</color>
+    <color name="casa_ok">#7FD99A</color>
+    <color name="casa_error">#FF9A8F</color>
 </resources>

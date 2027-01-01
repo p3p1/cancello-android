@@ -10,6 +10,7 @@ idf_component_register(
         "."
     REQUIRES
         nvs_flash
+        vfs
         bt
         mbedtls
         driver
