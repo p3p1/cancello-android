@@ -55,7 +55,8 @@ class MainActivity : ComponentActivity() {
             })
             addView(View(this@MainActivity).apply { setBackgroundResource(R.drawable.ic_home_dark) },
                 LinearLayout.LayoutParams(dp(56), dp(56)))
-            addView(label("Apri", 28f, R.color.casa_on_accent, bold = true))
+            addView(label("Apri", 28f, R.color.casa_on_accent, bold = true).apply { gravity = Gravity.CENTER },
+                matchWidth(top = 8))
             setOnClickListener { openHome() }
         }
         val ring = FrameLayout(this).apply {
