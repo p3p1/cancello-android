@@ -7,10 +7,7 @@ import java.util.UUID
  * prima del primo test reale.
  */
 object GateConfig {
-    // Coordinate del cancello (SEGNAPOSTO: inserire i valori reali)
-    const val GATE_LAT = 0.0
-    const val GATE_LNG = 0.0
-    const val GATE_RADIUS_M = 120f
+    // Coordinate e raggio del cancello: non qui, ma nelle impostazioni dell'app (GateSettings)
 
     // Indirizzo BLE random statico dell'ESP32 in auto (SEGNAPOSTO)
     const val ESP32_ADDRESS = "C0:DE:00:00:00:01"

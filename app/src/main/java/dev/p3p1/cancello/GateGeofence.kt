@@ -13,9 +13,13 @@ object GateGeofence {
 
     @SuppressLint("MissingPermission")
     fun register(context: Context, onResult: (Boolean) -> Unit) {
+        val (lat, lng, radius) = GateSettings.load(context) ?: run {
+            onResult(false)
+            return
+        }
         val geofence = Geofence.Builder()
             .setRequestId(GateConfig.GEOFENCE_ID)
-            .setCircularRegion(GateConfig.GATE_LAT, GateConfig.GATE_LNG, GateConfig.GATE_RADIUS_M)
+            .setCircularRegion(lat, lng, radius)
             .setExpirationDuration(Geofence.NEVER_EXPIRE)
             .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
             .build()
