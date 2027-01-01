@@ -12,6 +12,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 
 /** Schermata minima per coordinate, permessi, test e chiave pubblica. */
 class MainActivity : Activity() {
@@ -51,7 +54,8 @@ class MainActivity : Activity() {
             addView(latInput)
             addView(lngInput)
             addView(radiusInput)
-            addView(button("Salva coordinate") { saveCoordinates() })
+            addView(button("Salva coordinate inserite") { saveCoordinates() })
+            addView(button("Usa posizione GPS attuale") { saveCurrentLocation() })
             addView(button("1. Concedi permessi base") { requestBasicPermissions() })
             addView(button("2. Posizione sempre") {
                 requestBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
@@ -102,6 +106,31 @@ class MainActivity : Activity() {
         }
         GateSettings.save(this, lat, lng, radius)
         toast("Coordinate salvate")
+    }
+
+    /** Legge il GPS del telefono (da fermo davanti al cancello) e salva la posizione. */
+    private fun saveCurrentLocation() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            toast("Concedi prima la posizione precisa")
+            return
+        }
+        val radius = radiusInput.text.toString().toFloatOrNull() ?: GateSettings.DEFAULT_RADIUS_M
+        LocationServices.getFusedLocationProviderClient(this)
+            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
+            .addOnSuccessListener { location ->
+                if (location == null) {
+                    toast("Posizione non disponibile, riprova all'aperto")
+                    return@addOnSuccessListener
+                }
+                latInput.setText(location.latitude.toString())
+                lngInput.setText(location.longitude.toString())
+                radiusInput.setText(radius.toString())
+                GateSettings.save(this, location.latitude, location.longitude, radius)
+                toast("Posizione salvata")
+            }
+            .addOnFailureListener { toast("Errore GPS: ${it.message}") }
     }
 
     private fun requestBasicPermissions() {

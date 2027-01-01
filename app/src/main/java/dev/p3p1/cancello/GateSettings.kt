@@ -12,6 +12,7 @@ object GateSettings {
     private const val KEY_LAT = "gate_lat"
     private const val KEY_LNG = "gate_lng"
     private const val KEY_RADIUS = "gate_radius"
+    const val DEFAULT_RADIUS_M = 120f
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
