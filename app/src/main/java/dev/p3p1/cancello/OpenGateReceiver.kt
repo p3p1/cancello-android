@@ -4,11 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Gestisce il pulsante "Apri" della notifica: invia il comando all'ESP32. */
+/** Gestisce il pulsante "Apri" della notifica. */
 class OpenGateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
-        GateBleClient.openGate(context) { ok ->
+        GateBleClient.openGate(context, "notifica") { ok ->
             NotificationHelper.showResult(context, ok)
             pending.finish()
         }

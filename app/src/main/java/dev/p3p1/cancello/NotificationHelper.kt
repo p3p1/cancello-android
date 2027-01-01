@@ -1,6 +1,7 @@
 package dev.p3p1.cancello
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -19,14 +20,14 @@ object NotificationHelper {
             nm.createNotificationChannel(
                 NotificationChannel(
                     GateConfig.NOTIF_CHANNEL,
-                    "Cancello",
+                    "Casa",
                     NotificationManager.IMPORTANCE_HIGH
                 )
             )
         }
     }
 
-    /** Notifica "sei vicino al cancello" con il pulsante Apri. */
+    /** Notifica "sei vicino a casa" con il pulsante Apri. */
     fun showGateNearby(context: Context) {
         ensureChannel(context)
         val openIntent = Intent(context, OpenGateReceiver::class.java)
@@ -35,8 +36,8 @@ object NotificationHelper {
         )
         val notification = NotificationCompat.Builder(context, GateConfig.NOTIF_CHANNEL)
             .setSmallIcon(R.drawable.ic_gate)
-            .setContentTitle("Cancello")
-            .setContentText("Sei vicino al cancello")
+            .setContentTitle("Casa")
+            .setContentText("Sei vicino a casa")
             .setAutoCancel(true)
             .addAction(0, "Apri", openPending)
             .build()
@@ -45,17 +46,17 @@ object NotificationHelper {
 
     fun showResult(context: Context, ok: Boolean) {
         ensureChannel(context)
-        val text = if (ok) "Comando inviato" else "Cancello non raggiungibile"
+        val text = if (ok) "Comando inviato" else "Comando non riuscito"
         val notification = NotificationCompat.Builder(context, GateConfig.NOTIF_CHANNEL)
             .setSmallIcon(R.drawable.ic_gate)
-            .setContentTitle("Cancello")
+            .setContentTitle("Casa")
             .setContentText(text)
             .setTimeoutAfter(5_000)
             .build()
         post(context, ID_RESULT, notification)
     }
 
-    private fun post(context: Context, id: Int, notification: android.app.Notification) {
+    private fun post(context: Context, id: Int, notification: Notification) {
         val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         if (granted) {

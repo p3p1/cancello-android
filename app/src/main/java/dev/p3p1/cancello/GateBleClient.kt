@@ -13,24 +13,36 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Protocollo:
- * 1. connessione BLE all'ESP32 (già associato in fase di provisioning)
- * 2. lettura del nonce casuale dalla caratteristica CHALLENGE
- * 3. firma ECDSA di (nonce || comando) con la chiave del Keystore
+ * Apertura di casa.
+ * In modalità test l'apertura è simulata (nessun ESP32 collegato).
+ * Fuori dalla modalità test:
+ * 1. connessione BLE all'ESP32 (già associato)
+ * 2. lettura del nonce dalla caratteristica CHALLENGE
+ * 3. firma ECDSA di (nonce || comando) con la chiave nel Keystore
  * 4. scrittura di (comando || firma) sulla caratteristica COMMAND
  */
 @SuppressLint("MissingPermission")
 object GateBleClient {
     private val main = Handler(Looper.getMainLooper())
 
-    fun openGate(context: Context, done: (Boolean) -> Unit) {
+    fun openGate(context: Context, source: String = "app", done: (Boolean) -> Unit) {
+        val finish: (Boolean) -> Unit = { ok ->
+            CommandLog.add(context, source, ok)
+            done(ok)
+        }
+
+        if (GateSettings.isTestMode(context)) {
+            main.postDelayed({ finish(true) }, 300)
+            return
+        }
+
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
         if (adapter == null || !adapter.isEnabled) {
-            done(false)
+            finish(false)
             return
         }
         val device = adapter.getRemoteDevice(GateConfig.ESP32_ADDRESS)
-        OpenSession(context, device, done).start()
+        OpenSession(context, device, finish).start()
     }
 
     private class OpenSession(
@@ -88,7 +100,7 @@ object GateBleClient {
             val command = GateConfig.CMD_OPEN.toByteArray(Charsets.US_ASCII)
             val signature = KeyStoreSigner.sign(value + command)
             pendingPayload = command + signature
-            // La firma è più lunga dei 20 byte di default: serve un MTU più ampio
+            // La firma supera i 20 byte di default: serve un MTU più ampio
             gatt.requestMtu(GateConfig.MTU)
         }
 

@@ -2,44 +2,52 @@ package dev.p3p1.cancello
 
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.activity.ComponentActivity
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 
-/** Schermata minima per coordinate, permessi, test e chiave pubblica. */
+/** Schermata principale: stato, apertura, cronologia, zona casa, test e permessi. */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var status: TextView
+    private lateinit var stateText: TextView
+    private lateinit var logText: TextView
+    private lateinit var keyText: TextView
     private lateinit var latInput: EditText
     private lateinit var lngInput: EditText
     private lateinit var radiusInput: EditText
+    private lateinit var modeButton: Button
 
     private val requestBasic = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { updateStatus() }
+    ) { refresh() }
 
     private val requestBackground = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { updateStatus() }
+    ) { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         KeyStoreSigner.ensureKey()
 
-        status = TextView(this).apply { setTextIsSelectable(true) }
-        latInput = numberField("Latitudine cancello")
-        lngInput = numberField("Longitudine cancello")
-        radiusInput = numberField("Raggio in metri (consigliato 120)")
+        stateText = body()
+        logText = body()
+        keyText = body().apply { setTextIsSelectable(true) }
+        latInput = numberField("Latitudine")
+        lngInput = numberField("Longitudine")
+        radiusInput = numberField("Raggio in metri")
+        modeButton = button("") { toggleMode() }
 
         GateSettings.load(this)?.let { (lat, lng, radius) ->
             latInput.setText(lat.toString())
@@ -47,68 +55,94 @@ class MainActivity : ComponentActivity() {
             radiusInput.setText(radius.toString())
         }
 
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 48, 48, 48)
-            addView(status)
+            addView(title("Casa"))
+            addView(section("Stato"))
+            addView(stateText)
+            addView(button("Apri casa") { openHome() })
+            addView(section("Ultimi comandi"))
+            addView(logText)
+            addView(section("Zona casa"))
             addView(latInput)
             addView(lngInput)
             addView(radiusInput)
             addView(button("Salva coordinate inserite") { saveCoordinates() })
             addView(button("Usa posizione GPS attuale") { saveCurrentLocation() })
-            addView(button("1. Concedi permessi base") { requestBasicPermissions() })
-            addView(button("2. Posizione sempre") {
+            addView(button("Registra zona") {
+                GateGeofence.register(this@MainActivity) { ok ->
+                    toast(if (ok) "Zona registrata" else "Registrazione fallita")
+                    refresh()
+                }
+            })
+            addView(section("Test"))
+            addView(modeButton)
+            addView(button("Simula ingresso in casa") { NotificationHelper.showGateNearby(this@MainActivity) })
+            addView(section("Permessi"))
+            addView(button("Concedi permessi base") { requestBasicPermissions() })
+            addView(button("Posizione sempre") {
                 requestBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             })
-            addView(button("3. Registra zona cancello") {
-                GateGeofence.register(this@MainActivity) { ok ->
-                    toast(if (ok) "Zona registrata" else "Registrazione fallita: controlla coordinate e permessi")
-                }
+            addView(section("Chiave pubblica per il firmware"))
+            addView(button("Mostra chiave") {
+                keyText.text = KeyStoreSigner.publicKeyDer().joinToString("") { "%02x".format(it) }
             })
-            addView(button("4. Mostra chiave pubblica") {
-                status.text = KeyStoreSigner.publicKeyDer()
-                    .joinToString("") { "%02x".format(it) }
-            })
-            addView(button("5. Test apertura") {
-                GateBleClient.openGate(this@MainActivity) { ok ->
-                    NotificationHelper.showResult(this@MainActivity, ok)
-                    toast(if (ok) "Comando inviato" else "Cancello non raggiungibile")
-                }
-            })
+            addView(keyText)
         }
-        setContentView(root)
-        updateStatus()
+
+        setContentView(ScrollView(this).apply { addView(content) })
+        refresh()
     }
 
-    private fun numberField(hint: String): EditText =
-        EditText(this).apply {
-            this.hint = hint
-            inputType = InputType.TYPE_CLASS_NUMBER or
-                InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                InputType.TYPE_NUMBER_FLAG_SIGNED
-        }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
 
-    private fun button(label: String, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            setOnClickListener { onClick() }
+    private fun refresh() {
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val background = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val zone = if (GateSettings.isZoneRegistered(this)) "registrata" else "non registrata"
+        val mode = if (GateSettings.isTestMode(this)) "simulazione, ESP32 non collegato" else "ESP32 via BLE"
+        stateText.text = "Zona casa: $zone\n" +
+            "Posizione precisa: ${if (fine) "ok" else "manca"}\n" +
+            "Posizione in background: ${if (background) "ok" else "manca"}\n" +
+            "Modalità: $mode"
+        logText.text = CommandLog.recent(this).ifEmpty { listOf("Nessun comando") }.joinToString("\n")
+        modeButton.text = if (GateSettings.isTestMode(this)) "Passa ad ESP32 via BLE" else "Torna alla simulazione"
+    }
+
+    private fun openHome() {
+        GateBleClient.openGate(this, "app") { ok ->
+            toast(if (ok) "Comando inviato" else "Comando non riuscito")
+            refresh()
         }
+    }
+
+    private fun toggleMode() {
+        GateSettings.setTestMode(this, !GateSettings.isTestMode(this))
+        refresh()
+    }
 
     private fun saveCoordinates() {
         val lat = latInput.text.toString().toDoubleOrNull()
         val lng = lngInput.text.toString().toDoubleOrNull()
         val radius = radiusInput.text.toString().toFloatOrNull()
-        if (lat == null || lng == null || radius == null || lat !in -90.0..90.0 ||
-            lng !in -180.0..180.0 || radius <= 0f
+        if (lat == null || lng == null || radius == null ||
+            lat !in -90.0..90.0 || lng !in -180.0..180.0 || radius <= 0f
         ) {
             toast("Coordinate o raggio non validi")
             return
         }
         GateSettings.save(this, lat, lng, radius)
-        toast("Coordinate salvate")
+        toast("Coordinate salvate: registra di nuovo la zona")
+        refresh()
     }
 
-    /** Legge il GPS del telefono (da fermo davanti al cancello) e salva la posizione. */
+    /** Legge il GPS del telefono (da fermo, possibilmente all'aperto) e lo salva come posizione di casa. */
     private fun saveCurrentLocation() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
@@ -128,7 +162,8 @@ class MainActivity : ComponentActivity() {
                 lngInput.setText(location.longitude.toString())
                 radiusInput.setText(radius.toString())
                 GateSettings.save(this, location.latitude, location.longitude, radius)
-                toast("Posizione salvata")
+                toast("Posizione salvata: registra di nuovo la zona")
+                refresh()
             }
             .addOnFailureListener { toast("Errore GPS: ${it.message}") }
     }
@@ -144,16 +179,38 @@ class MainActivity : ComponentActivity() {
         requestBasic.launch(permissions.toTypedArray())
     }
 
-    private fun updateStatus() {
-        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        val background = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        val configured = if (GateSettings.load(this) != null) "ok" else "mancano"
-        status.text = "Posizione precisa: ${if (fine) "ok" else "manca"}\n" +
-            "Posizione in background: ${if (background) "ok" else "manca"}\n" +
-            "Coordinate cancello: $configured"
+    private fun title(text: String): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 24f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, 0, 0, 24)
     }
+
+    private fun section(text: String): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 14f
+        gravity = Gravity.START
+        setPadding(0, 32, 0, 8)
+    }
+
+    private fun body(): TextView = TextView(this).apply {
+        textSize = 16f
+        setPadding(0, 8, 0, 16)
+    }
+
+    private fun button(label: String, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            setOnClickListener { onClick() }
+        }
+
+    private fun numberField(hint: String): EditText =
+        EditText(this).apply {
+            this.hint = hint
+            inputType = InputType.TYPE_CLASS_NUMBER or
+                InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+        }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }

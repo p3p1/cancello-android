@@ -1,0 +1,18 @@
+# Target: ESP32-C3 Super Mini (impostare con: idf.py set-target esp32c3)
+
+# Tabella partizioni con due slot OTA, per aggiornamenti futuri
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# BLE con NimBLE (più leggero di Bluedroid su C3)
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
+CONFIG_BT_NIMBLE_SM_SC=y
+
+# Console di test via USB (porta USB-C della Super Mini)
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y

@@ -1,37 +1,56 @@
-# Cancello Android
+# Casa: app Android e firmware ESP32-C3
 
-App Android (minimo Android 15, API 35) che:
+Un'unica zona, "Casa": cancello e abitazione coincidono, con un solo raggio.
 
-- registra una zona attorno al cancello con il Geofencing di Google Play Services;
-- mostra la notifica "Sei vicino al cancello" con il pulsante Apri;
-- invia il comando all'ESP32 in auto via BLE, firmato con ECDSA P-256;
-- offre la stessa azione su Android Auto (categoria IoT).
+- **App Android** (minimo Android 15, API 35): geofence di Google Play Services, notifica "Sei vicino a casa" con il pulsante Apri, interfaccia Android Auto (categoria IoT), cronologia dei comandi, modalità test.
+- **Firmware ESP32-C3 Super Mini** (ESP-IDF, NimBLE): server BLE con nonce monouso, verifica ECDSA P-256 con due chiavi pubbliche, impulso sul pulsante del telecomando, console di test via USB.
 
-## Protocollo
+## Stato
 
-1. Il telefono si connette all'ESP32 (già associato in fase di provisioning).
-2. Legge il nonce casuale dalla caratteristica `CHALLENGE`.
-3. Firma `nonce || "OPEN"` con la chiave privata nell'Android Keystore (non esportabile).
-4. Scrive `"OPEN" || firma` sulla caratteristica `COMMAND`.
-5. L'ESP32 verifica la firma con la chiave pubblica del telefono, controlla che il nonce sia valido e monouso, poi aziona il pulsante del telecomando.
+- L'app è completa, tranne il collegamento BLE con l'ESP32, che si attiva quando la "Modalità test" viene disattivata.
+- Il firmware è pronto, ma non ancora collaudato sulla board.
 
-Sull'ESP32 non ci sono segreti: solo le due chiavi pubbliche dei telefoni autorizzati. Il filtro sui dispositivi è quindi crittografico, non basato sul MAC.
+## Prima del primo test a casa
 
-## Configurazione prima del test
+1. Nell'app, premere **Usa posizione GPS attuale** (da fermo, in casa), poi **Registra zona**.
+2. Premere **Mostra chiave** e copiare la chiave pubblica (una per telefono).
+3. Collegare l'ESP32-C3 via USB e aprire il monitor seriale:
+   - `idf.py set-target esp32c3`
+   - `idf.py build flash monitor`
+4. Nella console registrare le chiavi:
+   - `pubkey 0 <hex del primo telefono>`
+   - `pubkey 1 <hex del secondo telefono>`
+5. Controllare con `status`: la simulazione del relè deve essere **ON** (default).
+6. Con `open` il LED di bordo lampeggia: è l'impulso simulato.
+7. Collegare l'optoaccoppiatore al GPIO4 solo dopo aver verificato il punto 6. Poi con `dryrun off` l'impulso andrà al pulsante del telecomando.
 
-1. In `GateConfig.kt` inserire `GATE_LAT`, `GATE_LNG`, `GATE_RADIUS_M` (consigliato 120) e `ESP32_ADDRESS`.
-2. Aprire l'app sul telefono, premere "4. Mostra chiave pubblica" e copiare la chiave nel firmware (una per telefono).
-3. Concedere i permessi con i pulsanti 1 e 2, poi premere "3. Registra zona cancello".
-4. Con il pulsante "5. Test apertura" si verifica il flusso BLE senza aspettare la zona.
+## Comandi della console
+
+| Comando | Effetto |
+| --- | --- |
+| `help` | elenca i comandi |
+| `status` | stato della simulazione e delle chiavi |
+| `pubkey <0\|1> <hex>` | registra la chiave pubblica di un telefono |
+| `pubkey clear <0\|1>` | rimuove una chiave |
+| `nonce` | genera un nonce di prova |
+| `dryrun on\|off` | simulazione (LED) o pulsante reale (GPIO4) |
+| `open` | prova locale dell'impulso |
+| `reboot` | riavvio |
+
+## Connessione e sicurezza
+
+- Il telefono e l'ESP32 si associano una sola volta (bonding cifrato).
+- Ogni comando richiede un nonce fresco (validità 30 secondi, monouso) e una firma ECDSA del telefono.
+- Sull'ESP32 non ci sono segreti: solo le chiavi pubbliche dei due telefoni.
+- Dopo cinque firme sbagliate in un minuto, l'ESP32 non accetta comandi per un po'.
+
+## Aggiornamenti futuri
+
+La tabella partizioni ha due slot OTA (`ota_0`, `ota_1`), quindi un aggiornamento via aria è possibile. Il codice OTA non è ancora incluso: va aggiunto prima di montare l'ESP32 in modo definitivo.
 
 ## Build
 
-Il progetto non include il wrapper Gradle. Aprirlo con Android Studio (Ladybug o successivo) e scegliere Sync, oppure generarlo con `gradle wrapper`.
+- **App**: il workflow `android.yml` compila l'APK debug a ogni push.
+- **Firmware**: il workflow `firmware.yml` compila il firmware ESP-IDF v5.3 per esp32c3 e carica i `.bin`.
 
-## Da completare
-
-- Coordinate reali del cancello e raggio.
-- Indirizzo BLE statico e UUID definitivi, da allineare al firmware ESP32.
-- Firmware ESP32 (ESP-IDF): server BLE, verifica ECDSA, lista di due chiavi pubbliche, nonce monouso.
-- Validator Android Auto restrittivo prima della pubblicazione.
-- Test su Desktop Head Unit (Android Studio) e misura del consumo.
+Da verificare al primo build: la chiave `CONFIG_BT_NIMBLE_*` e i nomi delle API NimBLE, che possono cambiare tra versioni di ESP-IDF.

@@ -8,12 +8,13 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
 
-/** Registra e rimuove la zona attorno al cancello con il Geofencing di Google. */
+/** Registra e rimuove la zona "casa" con il Geofencing di Google. */
 object GateGeofence {
 
     @SuppressLint("MissingPermission")
     fun register(context: Context, onResult: (Boolean) -> Unit) {
         val (lat, lng, radius) = GateSettings.load(context) ?: run {
+            GateSettings.setZoneRegistered(context, false)
             onResult(false)
             return
         }
@@ -30,12 +31,19 @@ object GateGeofence {
 
         LocationServices.getGeofencingClient(context)
             .addGeofences(request, pendingIntent(context))
-            .addOnSuccessListener { onResult(true) }
-            .addOnFailureListener { onResult(false) }
+            .addOnSuccessListener {
+                GateSettings.setZoneRegistered(context, true)
+                onResult(true)
+            }
+            .addOnFailureListener {
+                GateSettings.setZoneRegistered(context, false)
+                onResult(false)
+            }
     }
 
     fun unregister(context: Context) {
         LocationServices.getGeofencingClient(context).removeGeofences(pendingIntent(context))
+        GateSettings.setZoneRegistered(context, false)
     }
 
     private fun pendingIntent(context: Context): PendingIntent {

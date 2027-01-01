@@ -1,0 +1,18 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "ble_gate.c"
+        "verify.c"
+        "keys.c"
+        "relay.c"
+        "console.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        nvs_flash
+        bt
+        mbedtls
+        driver
+        esp_timer
+        esp_system
+)
