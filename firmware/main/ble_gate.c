@@ -8,6 +8,9 @@
 #include "host/ble_gatt.h"
 #include "host/util/util.h"
 #include "store/config/ble_store_config.h"
+
+/* Registra lo store NVS dei bond (definito dalla libreria NimBLE di ESP-IDF) */
+void ble_store_config_init(void);
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 #include "keys.h"
