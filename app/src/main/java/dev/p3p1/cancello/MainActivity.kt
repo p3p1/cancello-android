@@ -6,7 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.widget.Button
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -14,20 +14,25 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 
-/** Schermata principale: stato, apertura, cronologia, zona casa, test e permessi. */
+/** Schermata principale: apertura in primo piano, stato, cronologia, zona casa e impostazioni avanzate. */
 class MainActivity : ComponentActivity() {
 
+    private lateinit var subtitleText: TextView
     private lateinit var stateText: TextView
     private lateinit var logText: TextView
     private lateinit var keyText: TextView
     private lateinit var latInput: EditText
     private lateinit var lngInput: EditText
     private lateinit var radiusInput: EditText
-    private lateinit var modeButton: Button
+    private lateinit var openButton: MaterialButton
+    private lateinit var modeButton: MaterialButton
 
     private val requestBasic = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -41,13 +46,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         KeyStoreSigner.ensureKey()
 
-        stateText = body()
-        logText = body()
-        keyText = body().apply { setTextIsSelectable(true) }
+        subtitleText = text(15f, secondary = true)
+        stateText = text(15f)
+        logText = text(14f, secondary = true)
+        keyText = text(12f, secondary = true).apply { setTextIsSelectable(true) }
         latInput = numberField("Latitudine")
         lngInput = numberField("Longitudine")
         radiusInput = numberField("Raggio in metri")
-        modeButton = button("") { toggleMode() }
+        openButton = filled("Apri casa") { openHome() }
+        modeButton = outlined("") { toggleMode() }
 
         GateSettings.load(this)?.let { (lat, lng, radius) ->
             latInput.setText(lat.toString())
@@ -55,43 +62,54 @@ class MainActivity : ComponentActivity() {
             radiusInput.setText(radius.toString())
         }
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
-            addView(title("Casa"))
-            addView(section("Stato"))
-            addView(stateText)
-            addView(button("Apri casa") { openHome() })
-            addView(section("Ultimi comandi"))
-            addView(logText)
-            addView(section("Zona casa"))
-            addView(latInput)
-            addView(lngInput)
-            addView(radiusInput)
-            addView(button("Salva coordinate inserite") { saveCoordinates() })
-            addView(button("Usa posizione GPS attuale") { saveCurrentLocation() })
-            addView(button("Registra zona") {
-                GateGeofence.register(this@MainActivity) { ok ->
-                    toast(if (ok) "Zona registrata" else "Registrazione fallita")
-                    refresh()
-                }
-            })
-            addView(section("Test"))
-            addView(modeButton)
-            addView(button("Simula ingresso in casa") { NotificationHelper.showGateNearby(this@MainActivity) })
-            addView(section("Permessi"))
-            addView(button("Concedi permessi base") { requestBasicPermissions() })
-            addView(button("Posizione sempre") {
-                requestBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            })
-            addView(section("Chiave pubblica per il firmware"))
-            addView(button("Mostra chiave") {
-                keyText.text = KeyStoreSigner.publicKeyDer().joinToString("") { "%02x".format(it) }
-            })
-            addView(keyText)
+        val page = column().apply {
+            addView(header())
+            addView(card(
+                section("Apri"),
+                openButton,
+                subtitleText,
+            ))
+            addView(card(
+                section("Stato"),
+                stateText,
+            ))
+            addView(card(
+                section("Ultimi comandi"),
+                logText,
+            ))
+            addView(card(
+                section("Zona casa"),
+                latInput,
+                lngInput,
+                radiusInput,
+                outlined("Usa posizione GPS attuale") { saveCurrentLocation() },
+                outlined("Salva coordinate inserite") { saveCoordinates() },
+                filled("Registra zona") {
+                    GateGeofence.register(this@MainActivity) { ok ->
+                        toast(if (ok) "Zona registrata" else "Registrazione fallita")
+                        refresh()
+                    }
+                },
+            ))
+            addView(card(
+                section("Impostazioni"),
+                outlined("Concedi permessi base") { requestBasicPermissions() },
+                outlined("Posizione sempre") {
+                    requestBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                },
+                modeButton,
+                outlined("Simula ingresso in casa") { NotificationHelper.showGateNearby(this@MainActivity) },
+                outlined("Mostra chiave per il firmware") {
+                    keyText.text = KeyStoreSigner.publicKeyDer().joinToString("") { "%02x".format(it) }
+                },
+                keyText,
+            ))
         }
 
-        setContentView(ScrollView(this).apply { addView(content) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.casa_surface))
+            addView(page)
+        })
         refresh()
     }
 
@@ -105,18 +123,28 @@ class MainActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED
         val background = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        val zone = if (GateSettings.isZoneRegistered(this)) "registrata" else "non registrata"
-        val mode = if (GateSettings.isTestMode(this)) "simulazione, ESP32 non collegato" else "ESP32 via BLE"
-        stateText.text = "Zona casa: $zone\n" +
-            "Posizione precisa: ${if (fine) "ok" else "manca"}\n" +
-            "Posizione in background: ${if (background) "ok" else "manca"}\n" +
-            "Modalità: $mode"
+        val registered = GateSettings.isZoneRegistered(this)
+        val test = GateSettings.isTestMode(this)
+
+        subtitleText.text = when {
+            !registered -> "Registra la zona per ricevere l'avviso di arrivo"
+            test -> "Modalità simulazione: il comando non raggiunge il cancello"
+            else -> "Pronta: il comando passa per l'ESP32 via BLE"
+        }
+        stateText.text = listOf(
+            "Zona casa: " + if (registered) "registrata" else "non registrata",
+            "Posizione precisa: " + if (fine) "concessa" else "mancante",
+            "Posizione sempre: " + if (background) "concessa" else "mancante",
+            "Modalità: " + if (test) "simulazione" else "ESP32 via BLE",
+        ).joinToString("\n")
         logText.text = CommandLog.recent(this).ifEmpty { listOf("Nessun comando") }.joinToString("\n")
-        modeButton.text = if (GateSettings.isTestMode(this)) "Passa ad ESP32 via BLE" else "Torna alla simulazione"
+        modeButton.text = if (test) "Passa ad ESP32 via BLE" else "Torna alla simulazione"
     }
 
     private fun openHome() {
+        openButton.isEnabled = false
         GateBleClient.openGate(this, "app") { ok ->
+            openButton.isEnabled = true
             toast(if (ok) "Comando inviato" else "Comando non riuscito")
             refresh()
         }
@@ -179,28 +207,68 @@ class MainActivity : ComponentActivity() {
         requestBasic.launch(permissions.toTypedArray())
     }
 
-    private fun title(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 24f
+    // ---- Costruzione della schermata ----
+
+    private fun column(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(24), dp(16), dp(32))
+    }
+
+    private fun header(): TextView = TextView(this).apply {
+        text = "Casa"
+        textSize = 30f
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.casa_primary))
         setTypeface(typeface, android.graphics.Typeface.BOLD)
-        setPadding(0, 0, 0, 24)
+        setPadding(dp(4), 0, 0, dp(12))
     }
 
-    private fun section(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
+    private fun card(vararg children: android.view.View): MaterialCardView {
+        val inner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            children.forEach { child ->
+                addView(child, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) })
+            }
+        }
+        return MaterialCardView(this).apply {
+            radius = dp(16).toFloat()
+            cardElevation = dp(1).toFloat()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(16) }
+            addView(inner)
+        }
+    }
+
+    private fun section(label: String): TextView = TextView(this).apply {
+        text = label
+        textSize = 13f
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.casa_primary))
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
         gravity = Gravity.START
-        setPadding(0, 32, 0, 8)
     }
 
-    private fun body(): TextView = TextView(this).apply {
-        textSize = 16f
-        setPadding(0, 8, 0, 16)
+    private fun text(size: Float, secondary: Boolean = false): TextView = TextView(this).apply {
+        textSize = size
+        if (secondary) alpha = 0.75f
     }
 
-    private fun button(label: String, onClick: () -> Unit): Button =
-        Button(this).apply {
+    private fun filled(label: String, onClick: () -> Unit): MaterialButton =
+        MaterialButton(this).apply {
             text = label
+            textSize = 17f
+            minimumHeight = dp(56)
+            setOnClickListener { onClick() }
+        }
+
+    private fun outlined(label: String, onClick: () -> Unit): MaterialButton =
+        MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = label
+            minimumHeight = dp(48)
             setOnClickListener { onClick() }
         }
 
@@ -211,6 +279,8 @@ class MainActivity : ComponentActivity() {
                 InputType.TYPE_NUMBER_FLAG_DECIMAL or
                 InputType.TYPE_NUMBER_FLAG_SIGNED
         }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }

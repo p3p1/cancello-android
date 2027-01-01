@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="casa_primary">#1F6F5C</color>
+    <color name="casa_on_primary">#FFFFFF</color>
+    <color name="casa_ok">#2E7D32</color>
+    <color name="casa_warn">#B26A00</color>
+</resources>

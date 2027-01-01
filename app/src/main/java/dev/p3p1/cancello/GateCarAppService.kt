@@ -30,9 +30,12 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
     override fun onGetTemplate(): Template {
         val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_gate)).build()
+        val registered = GateSettings.isZoneRegistered(carContext)
+        val test = GateSettings.isTestMode(carContext)
 
         val openItem = GridItem.Builder()
             .setTitle("Apri casa")
+            .setText(if (test) "Simulazione" else "ESP32 via BLE")
             .setImage(icon, GridItem.IMAGE_TYPE_ICON)
             .setOnClickListener {
                 GateBleClient.openGate(carContext, "auto") { ok ->
@@ -41,14 +44,22 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
                         if (ok) "Comando inviato" else "Comando non riuscito",
                         CarToast.LENGTH_SHORT
                     ).show()
+                    invalidate()
                 }
             }
+            .build()
+
+        val statusItem = GridItem.Builder()
+            .setTitle("Zona casa")
+            .setText(if (registered) "Registrata" else "Non registrata")
+            .setImage(icon, GridItem.IMAGE_TYPE_ICON)
+            .setOnClickListener { invalidate() }
             .build()
 
         return GridTemplate.Builder()
             .setTitle("Casa")
             .setHeaderAction(Action.APP_ICON)
-            .setSingleList(ItemList.Builder().addItem(openItem).build())
+            .setSingleList(ItemList.Builder().addItem(openItem).addItem(statusItem).build())
             .build()
     }
 }
