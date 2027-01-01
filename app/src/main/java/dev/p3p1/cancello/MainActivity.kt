@@ -1,8 +1,8 @@
 package dev.p3p1.cancello
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -17,7 +17,7 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 
 /** Schermata minima per coordinate, permessi, test e chiave pubblica. */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     private lateinit var status: TextView
     private lateinit var latInput: EditText
