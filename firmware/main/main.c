@@ -3,6 +3,7 @@
 #include "ble_gate.h"
 #include "console.h"
 #include "keys.h"
+#include "ota.h"
 #include "relay.h"
 
 static const char *TAG = "casa";
@@ -20,6 +21,7 @@ void app_main(void)
     keys_init();
     ble_gate_start();
     console_start();
+    ota_init();
 
     ESP_LOGI(TAG, "Avviato. Simulazione relè: %s", relay_is_dry_run() ? "ON" : "OFF");
 }

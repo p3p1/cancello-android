@@ -44,9 +44,14 @@ Un'unica zona, "Casa": cancello e abitazione coincidono, con un solo raggio.
 - Sull'ESP32 non ci sono segreti: solo le chiavi pubbliche dei due telefoni.
 - Dopo cinque firme sbagliate in un minuto, l'ESP32 non accetta comandi per un po'.
 
-## Aggiornamenti futuri
+## Aggiornamento via Wi-Fi (OTA)
 
-La tabella partizioni ha due slot OTA (`ota_0`, `ota_1`), quindi un aggiornamento via aria è possibile. Il codice OTA non è ancora incluso: va aggiunto prima di montare l'ESP32 in modo definitivo.
+1. Una volta sola, dalla console USB: `otapass <password>` (almeno 8 caratteri, senza spazi).
+2. Tieni premuto **BOOT** per 3 secondi (a scheda già accesa): il LED lampeggia.
+3. Collegati alla rete `Casa-OTA` e apri `http://192.168.4.1`.
+4. Carica `casa_esp32c3.bin` (**non** il file `-completo.bin`).
+
+La rete resta attiva 5 minuti. Se il nuovo firmware si riavvia nei primi 30 secondi, torna il precedente.
 
 ## Build
 

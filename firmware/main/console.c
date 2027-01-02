@@ -4,11 +4,13 @@
 #include <string.h>
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#include "esp_app_desc.h"
 #include "esp_err.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "keys.h"
+#include "ota.h"
 #include "relay.h"
 #include "verify.h"
 
@@ -49,11 +51,16 @@ static void cmd_help(void)
     printf("  nonce                       genera un nonce di prova\n");
     printf("  dryrun on|off               simulazione relè (LED invece del pulsante)\n");
     printf("  open                        prova locale dell'impulso\n");
+    printf("  otapass <password>          password della rete Casa-OTA (min 8, senza spazi)\n");
+    printf("  ota                         avvia l'aggiornamento Wi-Fi\n");
     printf("  reboot                      riavvio\n");
 }
 
 static void cmd_status(void)
 {
+    const esp_app_desc_t *app = esp_app_get_description();
+    printf("Versione: %s (%s %s)\n", app->version, app->date, app->time);
+    printf("Password OTA: %s\n", ota_has_password() ? "impostata" : "assente");
     printf("Simulazione relè (dryrun): %s\n", relay_is_dry_run() ? "ON" : "OFF");
     for (int slot = 0; slot < KEY_SLOTS; slot++) {
         printf("Chiave %d: %s\n", slot, keys_present(slot) ? "presente" : "assente");
@@ -99,6 +106,11 @@ static void handle_line(char *line)
     } else if (strcmp(argv[0], "open") == 0) {
         relay_pulse(300);
         printf("Impulso inviato\n");
+    } else if (strcmp(argv[0], "otapass") == 0 && argc == 2) {
+        printf(ota_set_password(argv[1]) == ESP_OK ? "Password salvata\n"
+                                                    : "Errore: servono da 8 a 63 caratteri\n");
+    } else if (strcmp(argv[0], "ota") == 0) {
+        if (ota_start() != ESP_OK) printf("OTA non avviato\n");
     } else if (strcmp(argv[0], "reboot") == 0) {
         esp_restart();
     } else {
